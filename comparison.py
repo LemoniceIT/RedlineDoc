@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 from itertools import groupby
 
@@ -44,6 +44,15 @@ class Comparison:
     original_name: str
     modified_name: str
     rows: tuple[Change, ...]
+    warnings: tuple[str, ...] = ()
+    scope: str = "all"
+
+    def filtered(self, kind: str) -> Comparison:
+        if kind == "all":
+            return self
+        rows = tuple(row for row in self.rows if
+                     (row.kind != "equal" if kind == "changes" else row.kind == kind))
+        return replace(self, rows=rows, scope=kind)
 
     @property
     def summary(self) -> dict[str, int]:

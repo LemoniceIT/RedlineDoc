@@ -590,6 +590,20 @@ _TRANSLATIONS: dict[str, dict[str, str]] = {
 }
 
 _REVIEW_TRANSLATIONS = {
+    "review.partial_pdf": (
+        "{name} — no text extracted on pages {pages}. Inspect these pages or apply OCR.",
+        "{name} — páginas sin texto extraído: {pages}. Revísalas o aplica OCR.",
+        "{name} — pages sans texte extrait : {pages}. Vérifiez ces pages ou appliquez un OCR.",
+        "{name} — pagine senza testo estratto: {pages}. Controllale o applica l’OCR.",
+        "{name} — Seiten ohne extrahierten Text: {pages}. Bitte prüfen oder OCR anwenden.",
+    ),
+    "review.revisions": (
+        "{name} contains pending Word revisions. Accept or reject them in a copy and compare again.",
+        "{name} contiene revisiones pendientes. Acéptalas o recházalas en una copia y vuelve a comparar.",
+        "{name} contient des révisions en attente. Acceptez-les ou refusez-les dans une copie, puis relancez la comparaison.",
+        "{name} contiene revisioni Word in sospeso. Accettale o rifiutale in una copia e ripeti il confronto.",
+        "{name} enthält offene Änderungen. Nehmen Sie diese in einer Kopie an oder lehnen Sie sie ab und vergleichen Sie erneut.",
+    ),
     "review.source_export": (
         "Choose a path other than either source document.",
         "Elige una ruta distinta de la de los documentos originales.",
@@ -675,11 +689,11 @@ _REVIEW_TRANSLATIONS = {
         "Suchen",
     ),
     "review.export": (
-        "Export",
-        "Exportar",
-        "Exporter",
-        "Esporta",
-        "Exportieren",
+        "Export visible rows",
+        "Exportar filas visibles",
+        "Exporter les lignes visibles",
+        "Esporta righe visibili",
+        "Sichtbare Zeilen exportieren",
     ),
     "review.page": (
         "Page {page}",

@@ -138,6 +138,50 @@ class FileTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no comparable text"):
             DocumentProcessor.extract_blocks(path, ExtractOptions())
 
+    def test_partial_pdf_warning_survives_filtered_exports(self):
+        source = self.folder / "mixed.pdf"
+        pdf = canvas.Canvas(str(source))
+        pdf.drawString(72, 700, "Private unchanged paragraph")
+        pdf.showPage()
+        pdf.rect(40, 50, 80, 90)
+        pdf.save()
+        revised = self.folder / "revised.docx"
+        doc = Document()
+        doc.add_paragraph("Private unchanged paragraph")
+        doc.add_paragraph("Added clause")
+        doc.save(revised)
+        view = DocumentProcessor.review(source, revised, ExtractOptions()).filtered("changes")
+        self.assertEqual(len(view.warnings), 1)
+        self.assertIn("mixed.pdf", view.warnings[0])
+        self.assertIn("pages 2", view.warnings[0])
+        for extension in ("html", "pdf", "json"):
+            path = self.folder / ("filtered." + extension)
+            export_report(view, path)
+            if extension == "pdf":
+                with pdfplumber.open(path) as report:
+                    text = " ".join(page.extract_text() for page in report.pages)
+            else:
+                text = path.read_text(encoding="utf-8")
+            self.assertIn("pages 2", text)
+            self.assertIn("Added clause", text)
+            self.assertNotIn("Private unchanged paragraph", text)
+
+    def test_pending_word_revisions_stop_comparison(self):
+        from docx.oxml import OxmlElement
+
+        for story in ("body", "header"):
+            with self.subTest(story=story):
+                path = self.folder / "edited.docx"
+                doc = Document()
+                container = doc if story == "body" else doc.sections[0].header
+                paragraph = container.add_paragraph("Amount ")
+                insertion = OxmlElement("w:ins")
+                insertion.append(paragraph.add_run("900")._r)
+                paragraph._p.append(insertion)
+                doc.save(path)
+                with self.assertRaisesRegex(ValueError, "edited.docx contains pending Word revisions"):
+                    DocumentProcessor.review(path, path, ExtractOptions())
+
     def test_exports_and_escapes_untrusted_text(self):
         result = compare(
             [Block("Café & montant 30")], [Block("Café & montant 90", page=4)],

@@ -7,7 +7,7 @@ import os
 import tempfile
 import webbrowser
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html import escape
 from pathlib import Path
 
@@ -28,14 +28,16 @@ class DocumentProcessor:
         self._log = log_callback or (lambda _msg: None)
 
     @staticmethod
-    def extract_blocks(file_path: str | Path, options: ExtractOptions) -> list[Block]:
+    def extract_blocks(file_path: str | Path, options: ExtractOptions,
+                       *, warnings: list[str] | None = None) -> list[Block]:
         path = Path(file_path)
         extension = path.suffix.lower()
         extractors = {
             ".docx": DocumentProcessor._extract_docx,
             ".doc": DocumentProcessor._extract_doc,
-            ".pdf": DocumentProcessor._extract_pdf,
         }
+        if extension == ".pdf":
+            return DocumentProcessor._extract_pdf(path, options, warnings)
         if extension not in extractors:
             raise ValueError(t("doc.unsupported_format").format(ext=extension))
         return extractors[extension](path, options)
@@ -48,9 +50,10 @@ class DocumentProcessor:
 
     @staticmethod
     def review(original: Path, modified: Path, options: ExtractOptions) -> Comparison:
-        left = DocumentProcessor.extract_blocks(original, options)
-        right = DocumentProcessor.extract_blocks(modified, options)
-        return compare(left, right, original.name, modified.name)
+        warnings = []
+        left = DocumentProcessor.extract_blocks(original, options, warnings=warnings)
+        right = DocumentProcessor.extract_blocks(modified, options, warnings=warnings)
+        return replace(compare(left, right, original.name, modified.name), warnings=tuple(warnings))
 
     @staticmethod
     def compare_documents(
@@ -84,6 +87,19 @@ class DocumentProcessor:
         from docx.table import Table
 
         doc = Document(str(path))
+        from docx.parts.hdrftr import HeaderPart, FooterPart
+
+        stories = [doc.element]
+        stories.extend(part.element for part in doc.part.package.parts
+                       if isinstance(part, (HeaderPart, FooterPart)))
+        revision_tags = {"ins", "del", "moveFrom", "moveTo", "cellIns", "cellDel", "cellMerge"}
+        word_namespace = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+        for story in stories:
+            for element in story.iter():
+                if isinstance(element.tag, str) and element.tag.startswith(word_namespace):
+                    tag = element.tag[len(word_namespace):]
+                    if tag in revision_tags or tag.endswith("PrChange"):
+                        raise ValueError(t("review.revisions").format(name=path.name))
 
         def blocks(container, kind="paragraph"):
             for item in container.iter_inner_content():
@@ -180,11 +196,12 @@ class DocumentProcessor:
             pythoncom.CoUninitialize()
 
     @staticmethod
-    def _extract_pdf(path: Path, options: ExtractOptions) -> list[Block]:
+    def _extract_pdf(path: Path, options: ExtractOptions, warnings: list[str] | None = None) -> list[Block]:
         import pdfplumber
 
         pages = []
         repeated = Counter()
+        empty_pages = []
         with pdfplumber.open(path) as pdf:
             for page in pdf.pages:
                 tables = page.find_tables()
@@ -216,6 +233,8 @@ class DocumentProcessor:
                         if text.strip(" |"):
                             items.append((top, x0, bottom, text, "table"))
                 pages.append(sorted(items, key=lambda item: item[:2]))
+                if not any(item[3].strip() for item in items):
+                    empty_pages.append(page.page_number)
 
         headers, body, footers = [], [], []
         emitted_margins = set()
@@ -243,4 +262,11 @@ class DocumentProcessor:
 
         if not (headers or body or footers):
             raise ValueError(t("review.empty_pdf").format(name=path.name))
+        if empty_pages:
+            message = t("review.partial_pdf").format(
+                name=path.name, pages=", ".join(map(str, empty_pages)),
+            )
+            if warnings is None:
+                raise ValueError(message)
+            warnings.append(message)
         return [*headers, *body, *footers]

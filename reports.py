@@ -13,9 +13,10 @@ from i18n import get_language, t
 
 
 def summary_text(comparison: Comparison) -> str:
-    return " · ".join(
+    counts = " · ".join(
         f"{t('review.' + kind)}: {count}" for kind, count in comparison.summary.items()
     )
+    return "\n".join([t("review." + comparison.scope) + " · " + counts, *comparison.warnings])
 
 
 def location_text(row: Change, side: str) -> str:
@@ -61,7 +62,7 @@ td:nth-child(2) mark {{ background: #fee2e2; }}
 .moved {{ background: #dbeafe; }}
 </style>
 <h1>{escape(t("review.title"))}</h1>
-<p>{escape(summary_text(comparison))}</p>
+<p>{escape(summary_text(comparison)).replace(chr(10), "<br>")}</p>
 <table>
 <thead><tr><th>{escape(t("review.filter"))}</th>
 <th>{escape(comparison.original_name)}</th><th>{escape(comparison.modified_name)}</th></tr></thead>

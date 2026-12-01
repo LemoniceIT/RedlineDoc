@@ -28,8 +28,8 @@ class ReviewWindow(ctk.CTkToplevel):
         self._change_index = -1
         self._search_position = None
 
-        summary = ctk.CTkLabel(self, text=summary_text(comparison), text_color=GUI_ACCENT_COLOR)
-        summary.pack(anchor="w", padx=14, pady=(12, 6))
+        self._summary = ctk.CTkLabel(self, text="", justify="left", wraplength=700, text_color=GUI_ACCENT_COLOR)
+        self._summary.pack(anchor="w", padx=14, pady=(12, 6))
         toolbar = ctk.CTkFrame(self, fg_color="transparent")
         toolbar.pack(fill="x", padx=12, pady=(0, 8))
 
@@ -115,6 +115,8 @@ class ReviewWindow(ctk.CTkToplevel):
 
     def _render(self, selection):
         kind = self._filters[selection]
+        self._view = self.comparison.filtered(kind)
+        self._summary.configure(text=summary_text(self._view))
         self._visible_changes.clear()
         self._change_index = -1
         self._search_position = None
@@ -123,9 +125,7 @@ class ReviewWindow(ctk.CTkToplevel):
         for pane in self._panes:
             pane.configure(state="normal")
             pane.delete("1.0", "end")
-        for row in self.comparison.rows:
-            if kind != "all" and kind != row.kind and (kind != "changes" or row.kind == "equal"):
-                continue
+        for row in self._view.rows:
             start = self._panes[0].index("end-1c")
             if row.kind != "equal":
                 self._visible_changes.append(start)
@@ -209,7 +209,7 @@ class ReviewWindow(ctk.CTkToplevel):
         try:
             if path.resolve() in self._source_paths:
                 raise ValueError(t("review.source_export"))
-            export_report(self.comparison, path)
+            export_report(self._view, path)
         except Exception as exc:
             logger.exception("Report export failed")
             messagebox.showerror(t("review.export"), t("compare.error").format(error=exc), parent=self)
