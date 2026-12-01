@@ -27,6 +27,8 @@ class ReviewWindow(ctk.CTkToplevel):
         self._visible_changes = []
         self._change_index = -1
         self._search_position = None
+        self._row_ranges = []
+        self._alignment_job = None
 
         self._summary = ctk.CTkLabel(self, text="", justify="left", wraplength=700, text_color=GUI_ACCENT_COLOR)
         self._summary.pack(anchor="w", padx=14, pady=(12, 6))
@@ -73,14 +75,12 @@ class ReviewWindow(ctk.CTkToplevel):
                 row=0, column=column, sticky="ew", padx=4,
             )
             pane = tk.Text(
-                content, wrap="none", width=1, borderwidth=0, padx=8, pady=8,
+                content, wrap="word", width=1, borderwidth=0, padx=8, pady=8,
                 font=("Consolas", 11), background=GUI_PANEL_BG, foreground=GUI_TEXT_COLOR,
                 highlightthickness=0, undo=False,
             )
             pane.grid(row=1, column=column, sticky="nsew", padx=3)
-            horizontal = ctk.CTkScrollbar(content, orientation="horizontal", command=pane.xview)
-            horizontal.grid(row=2, column=column, sticky="ew", padx=3)
-            pane.configure(xscrollcommand=horizontal.set)
+            pane.bind("<Configure>", self._schedule_alignment)
             pane.tag_configure("location", foreground="#84ba95")
             pane.tag_configure("changed", background=("#6b2531", "#214e33")[column])
             pane.tag_configure("moved", foreground="#7ccaff")
@@ -103,6 +103,28 @@ class ReviewWindow(ctk.CTkToplevel):
     def _scroll(self, *args):
         self._panes[0].yview(*args)
 
+    def _schedule_alignment(self, _event=None):
+        if self._alignment_job is not None:
+            self.after_cancel(self._alignment_job)
+        self._alignment_job = self.after_idle(self._align_rows)
+
+    def _align_rows(self):
+        self._alignment_job = None
+        if min(pane.winfo_width() for pane in self._panes) <= 1:
+            return
+        for pane in self._panes:
+            pane.tk.call(pane._w, "count", "-update", "-ypixels", "1.0", "end")
+        for start, spacer in self._row_ranges:
+            # Measure through the content only. Padding lives on the blank separator.
+            heights = [pane.tk.getint(pane.tk.call(pane._w, "count", "-ypixels", start, spacer))
+                       for pane in self._panes]
+            padding_tag = "pad_" + start
+            for pane, height in zip(self._panes, heights):
+                gap = max(heights) - height
+                if gap or padding_tag in pane.tag_names(spacer):
+                    pane.tag_configure(padding_tag, spacing3=gap)
+                    pane.tag_add(padding_tag, spacer, spacer + "+1c")
+
     def _sync(self, pane, first, last, scrollbar):
         scrollbar.set(first, last)
         peer = self._panes[1 - self._panes.index(pane)]
@@ -118,6 +140,7 @@ class ReviewWindow(ctk.CTkToplevel):
         self._view = self.comparison.filtered(kind)
         self._summary.configure(text=summary_text(self._view))
         self._visible_changes.clear()
+        self._row_ranges.clear()
         self._change_index = -1
         self._search_position = None
         self._position.configure(text="0 / 0")
@@ -141,10 +164,12 @@ class ReviewWindow(ctk.CTkToplevel):
                 counts.append(count)
             for pane, count in zip(self._panes, counts):
                 pane.insert("end", "\n" * (max(counts) - count + 2))
+            self._row_ranges.append((start, self._panes[0].index("end-2c linestart")))
         for pane in self._panes:
             pane.configure(state="disabled")
             pane.yview_moveto(0)
         self._position.configure(text=f"0 / {len(self._visible_changes)}")
+        self._schedule_alignment()
 
     def _navigate(self, direction):
         count = len(self._visible_changes)

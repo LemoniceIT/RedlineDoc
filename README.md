@@ -9,7 +9,7 @@ RedlineDoc is a Windows desktop application for comparing the text of two docume
 On Windows 10 or 11, download and open `RedlineDoc.exe`. The executable includes the Python runtime. Microsoft Word is required only when opening legacy `.doc` files.
 
 1. Select the **Original Document** and the **Modified Document**, or drag a file onto each field. Either file can be a DOCX, DOC or PDF.
-2. Select **Compare**. Use the arrows to move between changes or **Find** to search the visible text. Use **Configuration** before comparing if you want to exclude headers or footers.
+2. Select **Compare**. Text wraps to fit each pane, and matching passages stay aligned as you resize the window. Use the arrows to move between changes or **Find** to search the visible text. Use **Configuration** before comparing if you want to exclude headers or footers.
 3. Choose **Changes only**, **All blocks** or a specific change type. Select **Export visible rows** to save the rows matching that filter as HTML, PDF or JSON. Reports include a summary, available PDF page references and any extraction warnings.
 
 ## Interpreting a comparison
