@@ -2,14 +2,24 @@ name: Windows release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to package
+        required: true
+        type: string
 
 jobs:
   package:
     runs-on: windows-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -38,4 +48,4 @@ jobs:
         run: |
           $hash = (Get-FileHash dist/RedlineDoc.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  RedlineDoc.exe" | Set-Content dist/SHA256SUMS.txt -Encoding ascii
-          gh release create $env:GITHUB_REF_NAME dist/RedlineDoc.exe dist/SHA256SUMS.txt --verify-tag --title "RedlineDoc $env:GITHUB_REF_NAME" --generate-notes
+          gh release create $env:RELEASE_TAG dist/RedlineDoc.exe dist/SHA256SUMS.txt --verify-tag --title "RedlineDoc $env:RELEASE_TAG" --generate-notes
